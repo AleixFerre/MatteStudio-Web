@@ -1,0 +1,131 @@
+---
+// Admin panel: sign in, scenes waiting for review, reports and published scenes (src/scripts/admin.ts).
+// Not linked from the gallery and kept out of search engines; the API checks every call anyway.
+import Base from '../../../layouts/Base.astro';
+import { LOCALES, translator, type Locale } from '../../../lib/i18n';
+
+export function getStaticPaths() {
+  return LOCALES.map((locale) => ({ params: { locale } }));
+}
+
+const locale = Astro.params.locale as Locale;
+const t = translator(locale);
+---
+<Base locale={locale} path="admin/" title="admin.page_title" brand="admin.brand" noindex footer={false}>
+  <noscript>
+    <p class="state state-error">{t('admin.noscript')}</p>
+  </noscript>
+
+  <section id="login-view" class="login" aria-labelledby="login-title">
+    <h1 id="login-title" tabindex="-1">{t('admin.login_title')}</h1>
+    <p class="intro-small">{t('admin.login_help')}</p>
+    <form id="login-form" class="login-form">
+      <label for="login-user">{t('admin.user')}</label>
+      <input id="login-user" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="200">
+      <label for="login-password">{t('admin.password')}</label>
+      <input id="login-password" name="password" type="password" autocomplete="current-password" required maxlength="1000">
+      <button type="submit" class="button button-primary">{t('admin.sign_in')}</button>
+      <div id="login-status" class="login-status" role="status" aria-live="polite"></div>
+    </form>
+  </section>
+
+  <section id="panel-view" hidden aria-labelledby="panel-title">
+    <div class="panel-head">
+      <h1 id="panel-title" tabindex="-1">{t('admin.panel_title')}</h1>
+      <p class="session"><span id="session-info"></span>
+        <button id="logout" type="button" class="button button-quiet">{t('admin.sign_out')}</button>
+      </p>
+    </div>
+    <div id="notice" class="notice" role="status" aria-live="polite"></div>
+
+    <section class="admin-section" aria-labelledby="pending-title">
+      <div class="section-head">
+        <h2 id="pending-title">{t('admin.pending_title')}</h2>
+        <button id="pending-refresh" type="button" class="button button-quiet">{t('admin.refresh')}</button>
+      </div>
+      <p class="intro-small">{t('admin.pending_help')}</p>
+      <div id="pending-status" role="status" aria-live="polite"></div>
+      <ul id="pending-list" class="review-list"></ul>
+    </section>
+
+    <section class="admin-section" aria-labelledby="reports-title">
+      <div class="section-head">
+        <h2 id="reports-title">{t('admin.reports_title')}</h2>
+        <button id="reports-refresh" type="button" class="button button-quiet">{t('admin.refresh')}</button>
+      </div>
+      <div id="reports-status" role="status" aria-live="polite"></div>
+      <ul id="reports-list" class="report-list"></ul>
+    </section>
+
+    <section class="admin-section" aria-labelledby="published-title">
+      <div class="section-head">
+        <h2 id="published-title">{t('admin.published_title')}</h2>
+      </div>
+      <form id="published-search" class="search" role="search">
+        <label class="visually-hidden" for="published-input">{t('search.label')}</label>
+        <input id="published-input" name="q" type="search" maxlength="60" autocomplete="off" spellcheck="false"
+               placeholder={t('search.placeholder')}>
+        <button type="submit" class="button">{t('search.button')}</button>
+      </form>
+      <div id="published-status" role="status" aria-live="polite"></div>
+      <ul id="published-list" class="published-list"></ul>
+      <nav id="published-pager" class="pager" aria-label={t('pager.label')} hidden>
+        <button type="button" class="button button-quiet" data-pager="previous">{t('pager.previous')}</button>
+        <span class="pager-where" data-pager="where"></span>
+        <button type="button" class="button button-quiet" data-pager="next">{t('pager.next')}</button>
+      </nav>
+    </section>
+  </section>
+
+  <template id="pending-template">
+    <li class="review-item">
+      <img class="review-thumb thumb-missing" alt="" width="480" height="270">
+      <div class="review-body">
+        <h3 data-part="title"></h3>
+        <p class="meta" data-part="meta"></p>
+        <p class="detail-description" data-part="description" hidden></p>
+        <p class="meta" data-part="remix" hidden>{t('admin.remix_of')} <a target="_blank" rel="noopener"></a></p>
+        <div class="checks">
+          <p class="checks-title"></p>
+          <ul hidden></ul>
+        </div>
+        <div class="actions">
+          <button type="button" class="button" data-action="download">{t('admin.download')}</button>
+          <button type="button" class="button button-primary" data-action="accept">{t('admin.accept')}</button>
+          <button type="button" class="button button-danger" data-action="reject">{t('admin.reject')}</button>
+        </div>
+      </div>
+    </li>
+  </template>
+
+  <template id="report-template">
+    <li class="report-item">
+      <div class="report-body">
+        <p class="report-scene"><a target="_blank" rel="noopener"></a></p>
+        <p class="report-reason"></p>
+        <p class="meta"></p>
+      </div>
+      <div class="actions">
+        <button type="button" class="button button-danger" data-action="withdraw">{t('admin.withdraw')}</button>
+        <button type="button" class="button" data-action="dismiss">{t('admin.dismiss')}</button>
+      </div>
+    </li>
+  </template>
+
+  <template id="published-template">
+    <li class="published-item">
+      <img class="published-thumb" alt="" width="160" height="90" loading="lazy">
+      <div class="published-body">
+        <a target="_blank" rel="noopener"></a>
+        <p class="meta"></p>
+      </div>
+      <div class="actions">
+        <button type="button" class="button button-danger" data-action="withdraw">{t('admin.withdraw')}</button>
+      </div>
+    </li>
+  </template>
+
+  <script>
+    import '../../../scripts/admin';
+  </script>
+</Base>

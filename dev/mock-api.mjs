@@ -1,16 +1,19 @@
-// Local preview of the Workshop site with a fake API. Not deployed (pages.yml leaves dev/ out).
+// Fake Workshop API for trying the site locally. Not deployed (only dist/ is published).
 //
-//   node dev/mock-api.mjs [--port 8787] [--cold 6] [--empty]
+//   bun dev/mock-api.mjs [--port 8787] [--cold 8] [--proxy-cold 8] [--empty]     (node works too)
 //
-// Serves the site and a fake API on the same origin (it hands the site a config.js pointing at itself).
-// --cold N answers 503 for the first N seconds, like Railway waking up. --empty starts with no scenes.
+// Same routes and answers as the real API (README.md), with CORS like production, so the site runs on
+// its own origin (astro dev on :4321, astro preview on :4321) and calls this one, as it calls Railway:
+//   PUBLIC_API_BASE=http://localhost:8787 bun run dev      (see the dev:mock script in package.json)
+//
+// --cold N        the API answers 503 for the first N seconds, like Railway's API while it starts.
+// --proxy-cold N  the same, but without CORS headers, like Railway's proxy while the API sleeps: the
+//                 browser sees a network error (the site must treat it as "still waking up" too).
+// --empty         start with no published scenes.
 // Admin: user "admin", password "admin". Everything lives in memory and resets on restart.
 
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
-import { extname, join, normalize, resolve, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
 
 const args = process.argv.slice(2);
 const option = (name, fallback) => {
@@ -19,19 +22,17 @@ const option = (name, fallback) => {
 };
 const PORT = Number(option('port', 8787));
 const COLD_MS = Number(option('cold', 0)) * 1000;
+const PROXY_COLD_MS = Number(option('proxy-cold', 0)) * 1000;
 const EMPTY = args.includes('--empty');
-const WEB = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const started = Date.now();
 
-const TYPES = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.txt': 'text/plain; charset=utf-8',
+// The real API allows only the site's origin; any origin is fine for a local mock (no cookies are used).
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, DELETE',
+  'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+  'Access-Control-Expose-Headers': 'Retry-After',
+  'Access-Control-Max-Age': '600',
 };
 
 // ---- Fake data ------------------------------------------------------------------------------------
@@ -96,36 +97,29 @@ let lockedUntil = 0;
 
 createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
-  const path = url.pathname;
+  const elapsed = Date.now() - started;
   try {
-    if (path === '/js/config.js') {
-      return send(res, 200, 'export const API_BASE = \'\'; // mock: same origin\n', TYPES['.js']);
+    if (elapsed < PROXY_COLD_MS) {
+      res.writeHead(503, { 'Content-Type': 'text/plain' }); // no CORS headers, like Railway's proxy
+      return res.end('Application is waking up');
     }
-    if (/^\/(scenes|admin)(\/|$)/.test(path)) {
-      if (Date.now() - started < COLD_MS) return send(res, 503, 'waking up', 'text/plain');
-      await delay(150 + Math.random() * 250);
-      return await api(req, res, url);
+    for (const [name, value] of Object.entries(CORS)) res.setHeader(name, value);
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204);
+      return res.end();
     }
-    return await serveStatic(res, path);
+    if (elapsed < COLD_MS) return send(res, 503, 'waking up', 'text/plain');
+    await delay(150 + Math.random() * 250);
+    return await api(req, res, url);
   } catch (error) {
     console.error(error);
     return json(res, 500, { error: 'internal' });
   }
 }).listen(PORT, () => {
-  console.log(`Workshop preview: http://localhost:${PORT}/  (admin: http://localhost:${PORT}/admin.html, admin/admin)`);
-  if (COLD_MS) console.log(`API answers 503 for the first ${COLD_MS / 1000} s`);
+  console.log(`Fake Workshop API on http://localhost:${PORT}/ (admin: admin / admin)`);
+  if (COLD_MS) console.log(`It answers 503 for the first ${COLD_MS / 1000} s`);
+  if (PROXY_COLD_MS) console.log(`It answers 503 without CORS for the first ${PROXY_COLD_MS / 1000} s`);
 });
-
-async function serveStatic(res, path) {
-  const file = normalize(join(WEB, decodeURIComponent(path === '/' ? '/index.html' : path)));
-  if (!file.startsWith(WEB + sep) || file.includes(`${sep}dev${sep}`)) return send(res, 404, 'not found', 'text/plain');
-  try {
-    const body = await readFile(file);
-    return send(res, 200, body, TYPES[extname(file)] || 'application/octet-stream');
-  } catch {
-    return send(res, 404, 'not found', 'text/plain');
-  }
-}
 
 async function api(req, res, url) {
   const method = req.method;

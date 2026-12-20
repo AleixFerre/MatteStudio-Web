@@ -1,0 +1,48 @@
+---
+// One scene: …/scene/?id=<id>. Scene ids only exist in the API, not when the site is built, so there is
+// one static page that reads the id from the address (src/scripts/scene.ts). Any static host serves it.
+import { getRelativeLocaleUrl } from 'astro:i18n';
+import Base from '../../../layouts/Base.astro';
+import { LOCALES, translator, type Locale } from '../../../lib/i18n';
+
+export function getStaticPaths() {
+  return LOCALES.map((locale) => ({ params: { locale } }));
+}
+
+const locale = Astro.params.locale as Locale;
+const t = translator(locale);
+---
+<Base locale={locale} path="scene/" title="gallery.page_title">
+  <noscript>
+    <p class="state state-error">{t('gallery.noscript')}</p>
+  </noscript>
+
+  <p><a id="back-link" class="back-link" href={getRelativeLocaleUrl(locale, '')}>{t('detail.back')}</a></p>
+  <div id="scene-status" role="status" aria-live="polite"></div>
+
+  <article id="scene" class="detail" hidden>
+    <img id="scene-thumb" class="detail-thumb" alt="" width="480" height="270" decoding="async">
+    <div class="detail-body">
+      <h1 id="scene-title" tabindex="-1"></h1>
+      <p id="scene-author" class="detail-author"></p>
+      <p id="scene-description" class="detail-description" hidden></p>
+      <dl class="facts">
+        <div data-fact="published" hidden><dt>{t('detail.published')}</dt><dd></dd></div>
+        <div data-fact="version" hidden><dt>{t('detail.version')}</dt><dd></dd></div>
+        <div data-fact="size" hidden><dt>{t('detail.size')}</dt><dd></dd></div>
+        <div data-fact="requires" hidden><dt>{t('detail.requires')}</dt><dd></dd></div>
+        <div data-fact="remix-of" hidden><dt>{t('detail.remix_of')}</dt><dd><a>{t('detail.remix_of_link')}</a></dd></div>
+        <div data-fact="remixes" hidden><dt>{t('detail.remixes')}</dt><dd></dd></div>
+      </dl>
+      <div class="download">
+        <button id="download" type="button" class="button button-primary">{t('detail.download')}</button>
+        <div id="download-message" class="download-message" role="status" aria-live="polite"></div>
+        <p class="download-help">{t('detail.how_to_open')}</p>
+      </div>
+    </div>
+  </article>
+
+  <script>
+    import '../../../scripts/scene';
+  </script>
+</Base>

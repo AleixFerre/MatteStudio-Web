@@ -1,0 +1,20 @@
+---
+// GitHub Pages (and most static hosts) answer unknown addresses with this page, whatever the folder: it
+// can't know the language, so it offers the gallery in each of them.
+import { getRelativeLocaleUrl } from 'astro:i18n';
+import Base from '../layouts/Base.astro';
+import { DEFAULT_LOCALE, LOCALES, translator } from '../lib/i18n';
+
+const t = translator(DEFAULT_LOCALE);
+---
+<Base locale={DEFAULT_LOCALE} path={null} title="notfound.page_title" noindex>
+  <section class="choose" aria-labelledby="notfound-title">
+    <h1 id="notfound-title">{t('notfound.title')}</h1>
+    {LOCALES.map((code) => {
+      const tl = translator(code);
+      return (
+        <p lang={code}>{tl('notfound.text')} <a href={getRelativeLocaleUrl(code, '')}>{tl('notfound.home')}</a></p>
+      );
+    })}
+  </section>
+</Base>

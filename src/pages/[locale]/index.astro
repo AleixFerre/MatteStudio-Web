@@ -1,0 +1,58 @@
+---
+// Gallery: the published scenes, with search and pages (?q=…&page=…). The list comes from the API in the
+// browser (src/scripts/gallery.ts); this page is the frame and the templates it fills.
+import Base from '../../layouts/Base.astro';
+import { LOCALES, translator, type Locale } from '../../lib/i18n';
+
+export function getStaticPaths() {
+  return LOCALES.map((locale) => ({ params: { locale } }));
+}
+
+const locale = Astro.params.locale as Locale;
+const t = translator(locale);
+---
+<Base locale={locale} path="" title="gallery.page_title" description="gallery.intro" alternates>
+  <noscript>
+    <p class="state state-error">{t('gallery.noscript')}</p>
+  </noscript>
+
+  <section id="list-view" aria-labelledby="gallery-title">
+    <div class="intro">
+      <h1 id="gallery-title" tabindex="-1">{t('gallery.title')}</h1>
+      <p>{t('gallery.intro')}</p>
+      <p class="intro-small">
+        <span>{t('gallery.share')}</span>{' '}
+        <a href="https://github.com/AleixFerre/MatteStudio/releases/latest" rel="noopener">{t('gallery.get_app')}</a>
+      </p>
+    </div>
+
+    <form id="search-form" class="search" role="search">
+      <label class="visually-hidden" for="search-input">{t('search.label')}</label>
+      <input id="search-input" name="q" type="search" maxlength="60" autocomplete="off" spellcheck="false"
+             placeholder={t('search.placeholder')}>
+      <button type="submit" class="button">{t('search.button')}</button>
+    </form>
+
+    <div id="list-status" role="status" aria-live="polite"></div>
+    <ul id="scene-grid" class="scene-grid"></ul>
+    <nav id="pager" class="pager" aria-label={t('pager.label')} hidden>
+      <a class="button button-quiet" rel="prev" data-pager="previous">{t('pager.previous')}</a>
+      <span class="pager-where" data-pager="where"></span>
+      <a class="button button-quiet" rel="next" data-pager="next">{t('pager.next')}</a>
+    </nav>
+  </section>
+
+  <template id="card-template">
+    <li>
+      <a class="card">
+        <img class="card-thumb" alt="" width="480" height="270" loading="lazy" decoding="async">
+        <span class="card-title"></span>
+        <span class="card-author"></span>
+      </a>
+    </li>
+  </template>
+
+  <script>
+    import '../../scripts/gallery';
+  </script>
+</Base>
