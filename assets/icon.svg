@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Matte Studio app icon: the scene (aurora, mountains, lake) fills the tile and you stand in front of it.
+       Source of Assets/Shared/Icons/MatteStudioIcon.png and installer/MatteStudio.ico: run render_icon.py after changing it. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#08171F"/>
+      <stop offset="1" stop-color="#123A3A"/>
+    </linearGradient>
+    <clipPath id="tile">
+      <rect width="256" height="256" rx="56"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="256" height="256" fill="url(#sky)"/>
+    <path d="M-10 92C70 40 160 116 270 56" stroke="#8FF0C8" stroke-width="22" fill="none" opacity="0.55"/>
+    <circle cx="200" cy="36" r="3" fill="#EAF4F0" opacity="0.8"/>
+    <circle cx="44" cy="40" r="2.5" fill="#EAF4F0" opacity="0.7"/>
+    <path d="M0 168l50-50 34 28 44-54 54 56 30-24 44 40v92H0z" fill="#1E5C55"/>
+    <rect y="178" width="256" height="78" fill="#0A2229"/>
+    <rect x="24" y="196" width="40" height="4" rx="2" fill="#8FF0C8" opacity="0.4"/>
+    <rect x="196" y="210" width="34" height="4" rx="2" fill="#8FF0C8" opacity="0.35"/>
+    <circle cx="128" cy="140" r="26" fill="#C6FBE4"/>
+    <path d="M70 262c0-50 26-78 58-78s58 28 58 78z" fill="#C6FBE4"/>
+  </g>
+</svg>

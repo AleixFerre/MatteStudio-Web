@@ -1,0 +1,54 @@
+# Publishes the Workshop website to GitHub Pages.
+#
+# Starts on every push to main (or by hand: Actions > Workshop web > Run workflow). The site is static:
+# no build step, the files are published as they are, minus dev/ (the local mock API), README.md and .github/.
+# GitHub Pages serves a private repository only on a paid plan (see README.md).
+#
+# One-time setup (repository owner): Settings > Pages > Build and deployment > Source: GitHub Actions.
+
+name: Workshop web
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# No token permissions by default; the deploy job asks only for what Pages needs.
+permissions: {}
+
+# One deploy at a time; a newer push replaces a waiting one, never one already deploying.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Collect the site
+        run: |
+          mkdir _site
+          tar --exclude=./_site --exclude=./.git --exclude=./.github --exclude=./dev --exclude=./README.md \
+              --exclude=./.gitignore -cf - . | tar -xf - -C _site
+          touch _site/.nojekyll
+          find _site -type f | sort
+
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v5
