@@ -1,3 +1,13 @@
+# Build output and Astro's generated types
+dist/
+.astro/
+
+# Dependencies
 node_modules/
+
+# Local settings (e.g. PUBLIC_API_BASE pointing at the mock)
+.env
+.env.*
+!.env.example
+
 .DS_Store
-_site/

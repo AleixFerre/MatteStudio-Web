@@ -1,54 +1,90 @@
-# Publishes the Workshop website to GitHub Pages.
+# Builds the Workshop website with Astro and publishes it to GitHub Pages.
 #
-# Starts on every push to main (or by hand: Actions > Workshop web > Run workflow). The site is static:
-# no build step, the files are published as they are, minus dev/ (the local mock API), README.md and .github/.
-# GitHub Pages serves a private repository only on a paid plan (see README.md).
+# Starts on every push to main (or by hand: Actions > Workshop web > Run workflow). Pull requests only
+# build it, to catch errors before merging. Only the build output (dist/) is published.
+# Published at https://aleixferre.github.io/MatteStudio-Web/.
 #
 # One-time setup (repository owner): Settings > Pages > Build and deployment > Source: GitHub Actions.
+# The API address is the default in astro.config.ts; to use another one without a commit, add a repository
+# variable PUBLIC_API_BASE (Settings > Secrets and variables > Actions > Variables).
 
 name: Workshop web
 
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
-# No token permissions by default; the deploy job asks only for what Pages needs.
+# No token permissions by default; each job asks only for what it needs.
 permissions: {}
 
 # One deploy at a time; a newer push replaces a waiting one, never one already deploying.
 concurrency:
-  group: pages
+  group: pages-${{ github.event_name == 'pull_request' && github.ref || 'deploy' }}
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - run: bun install --frozen-lockfile
+
+      - name: Check types
+        run: bun run check
+
+      # Where Pages will serve the site (https://aleixferre.github.io + /MatteStudio-Web, or a custom
+      # domain). Only on main: pull requests may not read the Pages settings, and use the defaults.
+      - id: pages
+        if: github.event_name != 'pull_request'
+        uses: actions/configure-pages@v6
+
+      - name: Build
+        env:
+          IS_PR: ${{ github.event_name == 'pull_request' }}
+          PAGES_ORIGIN: ${{ steps.pages.outputs.origin }}
+          PAGES_BASE: ${{ steps.pages.outputs.base_path }}
+          API: ${{ vars.PUBLIC_API_BASE }}
+        run: |
+          # Unset variables keep the defaults of astro.config.ts. An empty base path (custom domain) means "/".
+          if [ "$IS_PR" != true ]; then
+            export SITE_URL="$PAGES_ORIGIN" BASE_PATH="${PAGES_BASE:-/}"
+          fi
+          if [ -n "$API" ]; then export PUBLIC_API_BASE="$API"; fi
+          bun run build
+
+      - name: No inline scripts or styles (the Content-Security-Policy would block them)
+        run: |
+          if grep -rlE '<script(>| [^>]*>)[^<]|<style|style="' dist --include=*.html; then
+            echo "::error::Inline script or style found in the files above"
+            exit 1
+          fi
+
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
       pages: write
       id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - name: Collect the site
-        run: |
-          mkdir _site
-          tar --exclude=./_site --exclude=./.git --exclude=./.github --exclude=./dev --exclude=./README.md \
-              --exclude=./.gitignore -cf - . | tar -xf - -C _site
-          touch _site/.nojekyll
-          find _site -type f | sort
-
-      - uses: actions/configure-pages@v6
-
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: _site
-
       - id: deployment
         uses: actions/deploy-pages@v5

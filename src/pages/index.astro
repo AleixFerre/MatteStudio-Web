@@ -1,0 +1,24 @@
+---
+// The site's root. Each language has its own folder (/en/, /es/…); this page sends the visitor to the one
+// that best matches their browser (src/scripts/choose-language.ts), and lists them all for anyone without
+// JavaScript. It also forwards the old hash addresses (#/scene/<id>) to the gallery, which redirects them.
+import { getRelativeLocaleUrl } from 'astro:i18n';
+import Base from '../layouts/Base.astro';
+import { DEFAULT_LOCALE, LOCALES, languageName, translator } from '../lib/i18n';
+
+const t = translator(DEFAULT_LOCALE);
+---
+<Base locale={DEFAULT_LOCALE} path={null} title="gallery.page_title" description="gallery.intro">
+  <section class="choose" aria-labelledby="choose-title">
+    <h1 id="choose-title">{t('gallery.title')}</h1>
+    <ul class="choose-links" id="choose-links">
+      {LOCALES.map((code) => (
+        <li><a class="button" href={getRelativeLocaleUrl(code, '')} lang={code} hreflang={code} data-locale={code}>{languageName(code)}</a></li>
+      ))}
+    </ul>
+  </section>
+
+  <script>
+    import '../scripts/choose-language';
+  </script>
+</Base>

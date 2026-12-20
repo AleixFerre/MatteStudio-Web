@@ -1,0 +1,105 @@
+---
+// The frame of every page: <head> with the security policy, the header (brand and languages) and,
+// on public pages, the footer.
+import { PUBLIC_API_BASE } from 'astro:env/client';
+import { getAbsoluteLocaleUrl, getRelativeLocaleUrl } from 'astro:i18n';
+import { LOCALES, languageName, translator, type Locale, type TextKey } from '../lib/i18n';
+import { asset } from '../lib/paths';
+import '../styles/site.css';
+
+interface Props {
+  locale: Locale;
+  /** The page inside the language folder ('' gallery, 'scene/', 'admin/'); null on pages outside them. */
+  path: string | null;
+  title: TextKey;
+  description?: TextKey;
+  brand?: TextKey;
+  /** Admin: not for search engines. */
+  noindex?: boolean;
+  /** Public pages show the footer; the admin panel doesn't. */
+  footer?: boolean;
+  /** Language links to the same page in the other languages. */
+  languages?: boolean;
+  /** Tell search engines about this page in the other languages (pages whose address has no query). */
+  alternates?: boolean;
+}
+
+const {
+  locale, path, title, description, brand = 'brand.workshop',
+  noindex = false, footer = true, languages = true, alternates = false,
+} = Astro.props;
+const t = translator(locale);
+
+// Content-Security-Policy. Only files from this site run or style the page (no inline scripts or styles:
+// see astro.config.ts), images come from here or the API (blob: is for the admin's thumbnails), and only
+// the API is called. Written only in builds: the dev server injects inline styles for hot reload.
+const apiOrigin = new URL(PUBLIC_API_BASE).origin;
+const csp = [
+  "default-src 'none'",
+  "script-src 'self'",
+  "style-src 'self'",
+  `img-src 'self' blob: ${apiOrigin}`,
+  `connect-src ${apiOrigin}`,
+  "base-uri 'none'",
+  "form-action 'none'",
+].join('; ');
+
+const gallery = getRelativeLocaleUrl(locale, '');
+const scene = getRelativeLocaleUrl(locale, 'scene/');
+---
+<!doctype html>
+<html lang={locale}>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {import.meta.env.PROD && <meta http-equiv="Content-Security-Policy" content={csp}>}
+  <meta name="referrer" content="no-referrer">
+  {noindex && <meta name="robots" content="noindex, nofollow">}
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#14161B">
+  <title>{t(title)}</title>
+  {description && <meta name="description" content={t(description)}>}
+  {alternates && path !== null && LOCALES.map((code) => (
+    <link rel="alternate" hreflang={code} href={getAbsoluteLocaleUrl(code, path)}>
+  ))}
+  {alternates && Astro.site && <link rel="alternate" hreflang="x-default" href={new URL(import.meta.env.BASE_URL, Astro.site).href}>}
+  <link rel="icon" href={asset('icon.svg')} type="image/svg+xml">
+</head>
+<body data-gallery={gallery} data-scene={scene}>
+  <a class="skip-link" href="#main">{t('a11y.skip')}</a>
+
+  <header class="site-header">
+    <a class="brand" href={gallery}>
+      <img class="brand-icon" src={asset('icon.svg')} alt="" width="36" height="36">
+      <img class="brand-wordmark" src={asset('wordmark.svg')} alt="Matte Studio" width="176" height="22">
+      <span class="brand-sub">{t(brand)}</span>
+    </a>
+    {languages && path !== null && LOCALES.length > 1 && (
+      <nav class="lang-nav" id="lang-nav" aria-label={t('language.label')}>
+        {LOCALES.map((code) => (
+          <a href={getRelativeLocaleUrl(code, path)} lang={code} hreflang={code} data-keep-query
+             aria-current={code === locale ? 'true' : undefined}>{languageName(code)}</a>
+        ))}
+      </nav>
+    )}
+  </header>
+
+  <main id="main" tabindex="-1">
+    <slot />
+  </main>
+
+  {footer && (
+    <footer class="site-footer">
+      <p>
+        <span>{t('footer.about')}</span>{' '}
+        <a href="https://github.com/AleixFerre/MatteStudio" rel="noopener">{t('footer.source')}</a>
+      </p>
+      <p>{t('footer.privacy')}</p>
+    </footer>
+  )}
+
+  <script>
+    import '../scripts/language-links';
+  </script>
+</body>
+</html>
