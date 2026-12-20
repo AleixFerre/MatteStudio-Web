@@ -4,9 +4,8 @@ The public gallery of community scenes and the admin review panel of [Matte Stud
 It talks to the Workshop API (private repository `MatteStudio-API`). Built with [Astro](https://astro.build) and
 published by [`.github/workflows/pages.yml`](.github/workflows/pages.yml) on every push to `main`.
 
-**Hosting:** this repository is private, and GitHub Pages only serves private repositories on paid plans (Pro, Team
-or Enterprise). On a free account, either make the repository public or publish `dist/` on any other static host
-(see [Another host](#another-host)).
+**Hosting:** GitHub Pages, at https://aleixferre.github.io/MatteStudio-Web/ (Settings > Pages > Source: GitHub
+Actions). Merging to `main` publishes it. To host it elsewhere, see [Another host](#another-host).
 
 Static site: Astro builds plain HTML, CSS and JavaScript at build time, and the pages load everything else from
 the API in the browser. No UI framework: Astro components for the markup, small TypeScript modules for the rest.

@@ -2,7 +2,7 @@
 #
 # Starts on every push to main (or by hand: Actions > Workshop web > Run workflow). Pull requests only
 # build it, to catch errors before merging. Only the build output (dist/) is published.
-# GitHub Pages serves a private repository only on a paid plan (see README.md).
+# Published at https://aleixferre.github.io/MatteStudio-Web/.
 #
 # One-time setup (repository owner): Settings > Pages > Build and deployment > Source: GitHub Actions.
 # The API address is the default in astro.config.ts; to use another one without a commit, add a repository
