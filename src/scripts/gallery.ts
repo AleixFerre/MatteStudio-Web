@@ -39,7 +39,7 @@ async function load(): Promise<void> {
 
   let result;
   try {
-    result = await listScenes({ q, page, pageSize: PAGE_SIZE }, {
+    result = await listScenes({ q, page, limit: PAGE_SIZE }, {
       onWaking: () => listStatus.replaceChildren(loading(t('state.waking'))),
     });
   } catch (error) {
@@ -47,9 +47,9 @@ async function load(): Promise<void> {
     return;
   }
 
-  const items = asItems<Scene>(result?.items);
+  const items = asItems<Scene>(result?.scenes);
   const total = finiteNumber(result?.total) ?? items.length;
-  const pages = pageCount(total, result?.pageSize);
+  const pages = pageCount(total, result?.limit);
 
   if (items.length === 0) {
     listStatus.replaceChildren(h('p', { class: 'state' }, q ? t('gallery.no_results', { q }) : t('gallery.empty')));

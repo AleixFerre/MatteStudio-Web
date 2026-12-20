@@ -1,6 +1,6 @@
 // Helpers to show what the API says about scenes, shared by the gallery, scene and admin scripts.
 
-import { PAGE_SIZE, type ApiError, type Scene } from './api';
+import { PAGE_SIZE, type ApiError } from './api';
 import type { Translate } from './i18n';
 
 /** An API string as plain text (anything that isn't a string is ignored). */
@@ -12,8 +12,14 @@ export function title(scene: { title?: unknown }, t: Translate): string {
   return text(scene.title) || t('scene.untitled');
 }
 
-export function byline(scene: Scene, t: Translate): string {
-  const name = text(scene.authorName);
+/** The author's name: `author` is { id, name }, or null when the account was deleted. */
+export function authorName(scene: { author?: unknown }): string {
+  const author = scene.author;
+  return author && typeof author === 'object' && 'name' in author ? text(author.name) : '';
+}
+
+export function byline(scene: { author?: unknown }, t: Translate): string {
+  const name = authorName(scene);
   return name ? t('scene.by', { name }) : t('scene.by_unknown');
 }
 
@@ -37,14 +43,14 @@ export function finiteNumber(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
-/** How many pages a list of `total` items has, with the page size the API says (or ours). */
-export function pageCount(total: number, apiPageSize: unknown): number {
-  const size = finiteNumber(apiPageSize);
+/** How many pages a list of `total` items has, with the page size the API says (`limit`, or ours). */
+export function pageCount(total: number, apiLimit: unknown): number {
+  const size = finiteNumber(apiLimit);
   return Math.max(1, Math.ceil(total / (size && size > 0 ? size : PAGE_SIZE)));
 }
 
 /** A safe file name for a scene: its title in plain ASCII, or its id. */
-export function matteFileName(scene: Scene): string {
+export function matteFileName(scene: { id: string; title?: unknown }): string {
   const slug = text(scene.title)
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')

@@ -4,7 +4,7 @@
 
 import {
   ApiError, PAGE_SIZE,
-  adminAccept, adminDismissReport, adminDownload, adminLogin, adminPending, adminReject, adminReports,
+  adminAccept, adminDismissReport, adminDownload, adminLogin, adminQueue, adminReject, adminReports,
   adminThumbnail, adminWithdraw, listScenes, thumbnailUrl,
   type PendingScene, type Report, type Scene,
 } from '../lib/api';
@@ -135,12 +135,12 @@ async function loadPending(): Promise<void> {
   const status = byId('pending-status');
   status.replaceChildren(loading(t('state.loading')));
   try {
-    const answer = await withSession((token) => adminPending(token, {
+    const answer = await withSession((token) => adminQueue(token, {
       onWaking: () => status.replaceChildren(loading(t('state.waking'))),
     }));
     if (answer === undefined) return;
     freeBlobs();
-    const items = asItems<PendingScene>(answer?.items);
+    const items = asItems<PendingScene>(answer?.scenes);
     byId('pending-list').replaceChildren(...items.map(pendingCard));
     status.replaceChildren(h('p', { class: items.length ? 'visually-hidden' : 'state' },
       items.length ? t('admin.pending_count', { n: items.length }) : t('admin.pending_empty')));
@@ -164,10 +164,12 @@ function pendingCard(scene: PendingScene): HTMLElement {
     .catch(() => {}); // the grey placeholder stays
 
   const version = finiteNumber(scene.version);
+  const pieces = finiteNumber(scene.pieces);
   part(item, '[data-part="title"]').textContent = title(scene, t);
   part(item, '[data-part="meta"]').textContent = metaLine([
     byline(scene, t),
-    version === null ? '' : version > 1 ? t('admin.version_update', { n: version }) : t('admin.version_new'),
+    version === null ? '' : isUpdate(scene) ? t('admin.version_update', { n: version }) : t('admin.version_new'),
+    pieces === null ? '' : t('admin.pieces', { n: pieces }),
     format.size(scene.size),
     text(scene.uploadedAt) ? t('admin.uploaded', { date: format.date(scene.uploadedAt) }) : '',
     text(scene.minApp) ? t('detail.requires_value', { version: text(scene.minApp) }) : '',
@@ -185,22 +187,9 @@ function pendingCard(scene: PendingScene): HTMLElement {
     remix.hidden = false;
   }
 
-  // The automatic checks the API ran when the scene was uploaded.
-  const validation = scene.validation && typeof scene.validation === 'object'
-    ? scene.validation as { ok?: unknown; messages?: unknown }
-    : null;
-  const messages = Array.isArray(validation?.messages)
-    ? validation.messages.filter((m): m is string => typeof m === 'string')
-    : [];
-  const checks = part(item, '.checks');
-  checks.classList.add(validation?.ok === false ? 'checks-bad' : 'checks-ok');
-  part(checks, '.checks-title').textContent = validation == null ? t('admin.checks_missing')
-    : validation.ok === false ? t('admin.checks_bad') : t('admin.checks_ok');
-  if (messages.length) {
-    const list = part(checks, 'ul');
-    list.replaceChildren(...messages.map((m) => h('li', null, m)));
-    list.hidden = false;
-  }
+  // The API refuses a .matte that fails its checks when it's uploaded, so everything in the queue passed
+  // them; accepting runs them again against the current catalog (a refusal shows the API's reason).
+  part(item, '.checks-title').textContent = t('admin.checks_ok');
 
   part(item, '[data-action="download"]').addEventListener('click', () => void download(scene, item));
   part(item, '[data-action="accept"]').addEventListener('click', () => void accept(scene, item));
@@ -229,8 +218,12 @@ async function accept(scene: PendingScene, item: HTMLElement): Promise<void> {
 
 async function reject(scene: PendingScene, item: HTMLElement): Promise<void> {
   const name = title(scene, t);
-  if (!window.confirm(t('admin.reject_confirm', { title: name }))) return;
-  const done = await act(item, (token) => adminReject(token, scene.id), t('admin.rejected', { title: name }));
+  // Rejecting an update deletes only that version: the published one stays in the gallery.
+  const update = isUpdate(scene);
+  const vars = { title: name, n: finiteNumber(scene.version) ?? '?' };
+  if (!window.confirm(update ? t('admin.reject_update_confirm', vars) : t('admin.reject_confirm', vars))) return;
+  const done = await act(item, (token) => adminReject(token, scene.id),
+    update ? t('admin.rejected_update', vars) : t('admin.rejected', vars));
   if (done) {
     item.remove();
     void loadPending();
@@ -247,7 +240,7 @@ async function loadReports(): Promise<void> {
       onWaking: () => status.replaceChildren(loading(t('state.waking'))),
     }));
     if (answer === undefined) return;
-    const items = asItems<Report>(answer?.items, ['id', 'sceneId']);
+    const items = asItems<Report>(answer?.reports, ['id', 'sceneId']);
     byId('reports-list').replaceChildren(...items.map(reportItem));
     status.replaceChildren(h('p', { class: items.length ? 'visually-hidden' : 'state' },
       items.length ? t('admin.reports_count', { n: items.length }) : t('admin.reports_empty')));
@@ -260,11 +253,15 @@ function reportItem(report: Report): HTMLElement {
   const item = fromTemplate<HTMLLIElement>('report-template');
   const link = part<HTMLAnchorElement>(item, '.report-scene a');
   link.href = sceneHref(report.sceneId);
-  link.textContent = title({ title: report.sceneTitle }, t);
+  link.textContent = title(report, t);
   part(item, '.report-reason').textContent = text(report.reason) || t('admin.no_reason');
-  part(item, '.meta').textContent = format.date(report.createdAt);
+  const count = finiteNumber(report.sceneReports);
+  part(item, '.meta').textContent = metaLine([
+    format.date(report.createdAt),
+    count !== null && count > 1 ? t('admin.scene_reports', { n: count }) : '',
+  ]);
   part(item, '[data-action="withdraw"]').addEventListener('click',
-    () => void withdraw({ id: report.sceneId, title: report.sceneTitle }, item));
+    () => void withdraw({ id: report.sceneId, title: report.title }, item));
   part(item, '[data-action="dismiss"]').addEventListener('click', () => void dismiss(report, item));
   return item;
 }
@@ -285,13 +282,14 @@ async function loadPublished(): Promise<void> {
   status.replaceChildren(loading(t('state.loading')));
   publishedPager.hidden = true;
   try {
-    const answer = await listScenes({ q, page, pageSize: PAGE_SIZE }, {
+    // The API has no admin list of published scenes: this is the public gallery's list.
+    const answer = await listScenes({ q, page, limit: PAGE_SIZE }, {
       onWaking: () => status.replaceChildren(loading(t('state.waking'))),
     });
     if (!session) return;
-    const items = asItems<Scene>(answer?.items);
+    const items = asItems<Scene>(answer?.scenes);
     const total = finiteNumber(answer?.total) ?? items.length;
-    const pages = pageCount(total, answer?.pageSize);
+    const pages = pageCount(total, answer?.limit);
     byId('published-list').replaceChildren(...items.map(publishedItem));
     status.replaceChildren(items.length ? '' : h('p', { class: 'state' },
       q ? t('gallery.no_results', { q }) : t('gallery.empty')));
@@ -330,7 +328,8 @@ async function withdraw(scene: { id: string; title?: unknown }, item: HTMLElemen
   const done = await act(item, (token) => adminWithdraw(token, scene.id), t('admin.withdrawn', { title: name }));
   if (!done) return;
   item.remove();
-  // Withdrawing also closes the scene's reports: both lists change.
+  // Withdrawing deletes the scene with its reports and its pending version, if any: every list changes.
+  void loadPending();
   void loadReports();
   void loadPublished();
 }
@@ -379,6 +378,13 @@ function apiMessage(error: unknown): string {
     return t('admin.api_status', { status: error.status });
   }
   return t('state.error');
+}
+
+/** A new version of a scene that is already published (the API's `update`). */
+function isUpdate(scene: PendingScene): boolean {
+  if (typeof scene.update === 'boolean') return scene.update;
+  const version = finiteNumber(scene.version);
+  return version !== null && version > 1;
 }
 
 function metaLine(parts: string[]): string {

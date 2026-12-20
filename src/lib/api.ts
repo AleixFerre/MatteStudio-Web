@@ -25,42 +25,64 @@ export const PAGE_SIZE = 24;
 // ---- What the API answers (see README.md) ---------------------------------------------------------
 // Everything is typed as possibly missing: the pages check each field before using it.
 
+/** A published scene (GET /scenes, GET /scenes/{id}). */
 export interface Scene {
   id: string;
   title?: unknown;
   description?: unknown;
-  authorName?: unknown; // null if the author deleted their account
   version?: unknown;
+  author?: unknown; // { id, name }, or null if the author deleted their account
   remixable?: unknown;
   remixOf?: unknown; // id or null
   catalog?: unknown;
   minApp?: unknown;
   size?: unknown; // bytes
+  sha256?: unknown;
   publishedAt?: unknown; // ISO 8601
 }
 
-export interface PendingScene extends Scene {
-  uploadedAt?: unknown;
-  validation?: unknown; // { ok: boolean, messages: string[] }
+/** A version waiting for review (GET /admin/queue). Its id is the scene's id. */
+export interface PendingScene {
+  id: string;
+  version?: unknown;
+  title?: unknown;
+  description?: unknown;
+  remixable?: unknown;
+  remixOf?: unknown;
+  minApp?: unknown;
+  size?: unknown;
+  sha256?: unknown;
+  pieces?: unknown;
+  uploadedAt?: unknown; // ISO 8601
+  update?: unknown; // true if the scene is already published (this is a new version of it)
+  publishedVersion?: unknown; // the published version it would replace, or null
+  author?: unknown; // { id, name } or null
 }
 
+/** A report on a published scene (GET /admin/reports). */
 export interface Report {
   id: string;
   sceneId: string;
-  sceneTitle?: unknown;
+  title?: unknown; // the scene's title
+  sceneStatus?: unknown;
   reason?: unknown;
+  sceneReports?: unknown; // how many reports that scene has
   createdAt?: unknown;
 }
 
 export interface SceneList {
-  items?: unknown;
+  scenes?: unknown;
   page?: unknown;
-  pageSize?: unknown;
+  limit?: unknown;
   total?: unknown;
 }
 
-export interface ItemList<T> {
-  items?: T[] | unknown;
+export interface QueueAnswer {
+  scenes?: unknown;
+}
+
+export interface ReportsAnswer {
+  reports?: unknown;
 }
 
 export interface LoginAnswer {
@@ -71,7 +93,7 @@ export interface LoginAnswer {
 /** A failed call. `status` is the HTTP status, or 0 when there was no answer (offline, or asleep for too long). */
 export class ApiError extends Error {
   readonly status: number;
-  /** The API's `error` field (e.g. "locked"), or this module's own: "asleep", "offline". */
+  /** The API's `error` field (e.g. "locked"), or this module's own: "asleep", "offline". The message is its `detail`. */
   readonly code: string | null;
   /** Seconds, when the API sent Retry-After (e.g. login locked). */
   retryAfter: number | null = null;
@@ -151,7 +173,7 @@ async function read(response: Response, as: Body): Promise<unknown> {
       const body: unknown = await response.json();
       if (body && typeof body === 'object') {
         if ('error' in body && typeof body.error === 'string') code = body.error;
-        if ('message' in body && typeof body.message === 'string') message = body.message;
+        if ('detail' in body && typeof body.detail === 'string') message = body.detail;
       }
     } catch {
       // Not JSON: keep the status only.
@@ -204,8 +226,8 @@ const enc = encodeURIComponent;
 // ---- Public gallery -------------------------------------------------------------------------------
 
 /** Published scenes, newest first. */
-export function listScenes({ q = '', page = 1, pageSize = PAGE_SIZE } = {}, options?: CallOptions): Promise<SceneList | null> {
-  const query = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+export function listScenes({ q = '', page = 1, limit = PAGE_SIZE } = {}, options?: CallOptions): Promise<SceneList | null> {
+  const query = new URLSearchParams({ page: String(page), limit: String(limit) });
   if (q) query.set('q', q);
   return request(`/scenes?${query}`, 'json', options) as Promise<SceneList | null>;
 }
@@ -232,14 +254,14 @@ export function adminLogin(user: string, password: string, options?: CallOptions
   return request('/admin/login', 'json', { ...options, method: 'POST', json: { user, password } }) as Promise<LoginAnswer | null>;
 }
 
-/** Scenes waiting for review. */
-export function adminPending(token: string, options?: CallOptions): Promise<ItemList<PendingScene> | null> {
-  return request('/admin/scenes?status=pending', 'json', { ...options, token }) as Promise<ItemList<PendingScene> | null>;
+/** Versions waiting for review, oldest first. */
+export function adminQueue(token: string, options?: CallOptions): Promise<QueueAnswer | null> {
+  return request('/admin/queue', 'json', { ...options, token }) as Promise<QueueAnswer | null>;
 }
 
-/** Reports on published scenes. */
-export function adminReports(token: string, options?: CallOptions): Promise<ItemList<Report> | null> {
-  return request('/admin/reports', 'json', { ...options, token }) as Promise<ItemList<Report> | null>;
+/** Reports on published scenes, newest first. */
+export function adminReports(token: string, options?: CallOptions): Promise<ReportsAnswer | null> {
+  return request('/admin/reports', 'json', { ...options, token }) as Promise<ReportsAnswer | null>;
 }
 
 /** A pending scene's .matte (unsigned), to try it with "Open file" in the app. */
@@ -252,17 +274,23 @@ export function adminThumbnail(token: string, id: string, options?: CallOptions)
   return request(`/admin/scenes/${enc(id)}/thumbnail`, 'blob', { ...options, token });
 }
 
-/** Publish a pending scene (the API validates it again, re-encodes the thumbnail and signs it). */
+/**
+ * Publish a pending scene (the API validates it again, re-encodes the thumbnail and signs it). It answers
+ * { id, version, sha256, size }, which the page doesn't need.
+ */
 export function adminAccept(token: string, id: string, options?: CallOptions): Promise<null> {
   return request(`/admin/scenes/${enc(id)}/accept`, 'none', { ...options, token, method: 'POST' });
 }
 
-/** Reject a pending scene: the API deletes it entirely. */
+/** Reject a pending version: it is deleted, and so is the scene if it was never published. */
 export function adminReject(token: string, id: string, options?: CallOptions): Promise<null> {
   return request(`/admin/scenes/${enc(id)}/reject`, 'none', { ...options, token, method: 'POST' });
 }
 
-/** Withdraw a published scene: it leaves the gallery and the apps that had it installed delete it. */
+/**
+ * Withdraw a scene: it is deleted with its pending version and reports, leaves the gallery, and the apps
+ * that had it installed delete it.
+ */
 export function adminWithdraw(token: string, id: string, options?: CallOptions): Promise<null> {
   return request(`/admin/scenes/${enc(id)}/withdraw`, 'none', { ...options, token, method: 'POST' });
 }
