@@ -12,6 +12,7 @@ const es: Record<TextKey, string> = {
   'gallery.intro': 'Fondos animados para tus videollamadas, hechos con el editor de escenas de Matte Studio. Descarga uno y haz doble clic en el archivo para añadirlo a Matte Studio.',
   'gallery.share': 'Para compartir tu propia escena, publícala desde el editor de escenas de la app. Revisamos cada escena antes de que aparezca aquí.',
   'gallery.get_app': 'Consigue Matte Studio',
+  'gallery.refresh': 'Actualizar',
   'gallery.noscript': 'El Workshop necesita JavaScript para mostrar las escenas.',
   'gallery.empty': 'Aún no hay escenas. ¡Crea la primera con el editor de escenas de Matte Studio!',
   'gallery.no_results': 'Ninguna escena coincide con «{q}».',

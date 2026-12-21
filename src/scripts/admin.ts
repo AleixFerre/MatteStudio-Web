@@ -36,6 +36,7 @@ loginForm.addEventListener('submit', signIn);
 byId('logout').addEventListener('click', () => signOut(null));
 byId('pending-refresh').addEventListener('click', () => void loadPending());
 byId('reports-refresh').addEventListener('click', () => void loadReports());
+byId('published-refresh').addEventListener('click', () => void loadPublished());
 byId('published-search').addEventListener('submit', (event) => {
   event.preventDefault();
   publishedState = { q: byId<HTMLInputElement>('published-input').value.trim(), page: 1 };

@@ -11,6 +11,7 @@ const en = {
   'gallery.intro': 'Animated backgrounds for your video calls, made with the Matte Studio scene editor. Download one and double-click the file to add it to Matte Studio.',
   'gallery.share': 'To share your own scene, publish it from the scene editor in the app. Every scene is reviewed before it appears here.',
   'gallery.get_app': 'Get Matte Studio',
+  'gallery.refresh': 'Refresh',
   'gallery.noscript': 'The Workshop needs JavaScript to show the scenes.',
   'gallery.empty': 'There are no scenes yet. Make the first one in the Matte Studio scene editor!',
   'gallery.no_results': 'No scenes match "{q}".',

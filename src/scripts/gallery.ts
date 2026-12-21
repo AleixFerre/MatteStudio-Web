@@ -30,6 +30,9 @@ searchForm.addEventListener('submit', (event) => {
   else location.assign(target);
 });
 
+// Refresh: the same search and page again, without leaving the page.
+byId('gallery-refresh').addEventListener('click', () => void load());
+
 if (!redirected) void load();
 
 async function load(): Promise<void> {
