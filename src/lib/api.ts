@@ -269,6 +269,19 @@ export function adminDownload(token: string, id: string, options?: CallOptions):
   return request(`/admin/scenes/${enc(id)}/file`, 'blob', { ...options, token });
 }
 
+export interface PreviewAnswer {
+  path?: unknown;
+  expiresIn?: unknown;
+}
+
+/**
+ * A 5-minute link to a pending scene's file that works without the session ({ path: "/preview/..." }), for
+ * "Open in Matte Studio": the app downloads it from this API and opens it.
+ */
+export function adminPreview(token: string, id: string, options?: CallOptions): Promise<PreviewAnswer | null> {
+  return request(`/admin/scenes/${enc(id)}/preview`, 'json', { ...options, token, method: 'POST' }) as Promise<PreviewAnswer | null>;
+}
+
 /** A pending scene's thumbnail (an <img> can't send the session header). */
 export function adminThumbnail(token: string, id: string, options?: CallOptions): Promise<Blob> {
   return request(`/admin/scenes/${enc(id)}/thumbnail`, 'blob', { ...options, token });
