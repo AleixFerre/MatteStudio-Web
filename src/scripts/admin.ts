@@ -3,8 +3,8 @@
 // so reloading or closing the tab signs out.
 
 import {
-  ApiError, PAGE_SIZE,
-  adminAccept, adminDismissReport, adminDownload, adminLogin, adminQueue, adminReject, adminReports,
+  API_BASE, ApiError, PAGE_SIZE,
+  adminAccept, adminDismissReport, adminDownload, adminLogin, adminPreview, adminQueue, adminReject, adminReports,
   adminThumbnail, adminWithdraw, listScenes, thumbnailUrl,
   type PendingScene, type Report, type Scene,
 } from '../lib/api';
@@ -36,6 +36,7 @@ loginForm.addEventListener('submit', signIn);
 byId('logout').addEventListener('click', () => signOut(null));
 byId('pending-refresh').addEventListener('click', () => void loadPending());
 byId('reports-refresh').addEventListener('click', () => void loadReports());
+byId('published-refresh').addEventListener('click', () => void loadPublished());
 byId('published-search').addEventListener('submit', (event) => {
   event.preventDefault();
   publishedState = { q: byId<HTMLInputElement>('published-input').value.trim(), page: 1 };
@@ -195,6 +196,7 @@ function pendingCard(scene: PendingScene): HTMLElement {
   part(item, '.checks-title').textContent = t('admin.checks_ok');
 
   part(item, '[data-action="download"]').addEventListener('click', () => void download(scene, item));
+  part(item, '[data-action="open"]').addEventListener('click', () => void openInApp(scene, item));
   part(item, '[data-action="accept"]').addEventListener('click', () => void accept(scene, item));
   part(item, '[data-action="reject"]').addEventListener('click', () => void reject(scene, item));
   return item;
@@ -206,6 +208,18 @@ async function download(scene: PendingScene, item: HTMLElement): Promise<void> {
     saveBlob(blob, matteFileName(scene));
     return null;
   }, null);
+}
+
+// "Open in Matte Studio": a 5-minute link to the file goes to the app through mattestudio:// (its installer
+// registers it). The app only accepts preview links of this API, downloads the file and opens it in the editor.
+async function openInApp(scene: PendingScene, item: HTMLElement): Promise<void> {
+  await act(item, async (token) => {
+    const answer = await adminPreview(token, scene.id);
+    const path = typeof answer?.path === 'string' && /^\/preview\/[A-Za-z0-9_.-]+$/.test(answer.path) ? answer.path : null;
+    if (!path) throw new Error(t('admin.open_failed'));
+    window.location.href = `mattestudio://open?url=${encodeURIComponent(API_BASE + path)}`;
+    return null;
+  }, t('admin.opened_in_app'));
 }
 
 async function accept(scene: PendingScene, item: HTMLElement): Promise<void> {

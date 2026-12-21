@@ -31,6 +31,7 @@ const t = translator(locale);
       <input id="search-input" name="q" type="search" maxlength="60" autocomplete="off" spellcheck="false"
              placeholder={t('search.placeholder')}>
       <button type="submit" class="button">{t('search.button')}</button>
+      <button id="gallery-refresh" type="button" class="button button-quiet">{t('gallery.refresh')}</button>
     </form>
 
     <div id="list-status" role="status" aria-live="polite"></div>
